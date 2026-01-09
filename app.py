@@ -458,8 +458,8 @@ def create_all_plots(df, top_n=20, label_strategy='smart', plot_settings=None):
         'tick_fontsize': 10,
         'legend_fontsize': 9,
         'cmap': 'viridis',
-        'scatter_color': 'blue',
-        'line_color': 'black',
+        'scatter_color': '#0000FF',
+        'line_color': '#000000',
         'grid_alpha': 0.3,
         'axis_linewidth': 1.5
     }
@@ -565,7 +565,7 @@ def create_all_plots(df, top_n=20, label_strategy='smart', plot_settings=None):
                     x=x_data,
                     y=y_data,
                     s=sizes,
-                    c=settings.get('scatter_color', 'blue'),
+                    c=settings.get('scatter_color', '#0000FF'),
                     alpha=0.7,
                     edgecolors='black',
                     linewidth=0.5
@@ -581,7 +581,7 @@ def create_all_plots(df, top_n=20, label_strategy='smart', plot_settings=None):
                     x=x_data,
                     y=y_data,
                     s=sizes,
-                    c=settings.get('scatter_color', 'blue'),
+                    c=settings.get('scatter_color', '#0000FF'),
                     alpha=0.7,
                     edgecolors='black',
                     linewidth=0.5
@@ -1299,8 +1299,8 @@ def get_plot_settings(plot_type):
             'tick_fontsize': 10,
             'legend_fontsize': 9,
             'cmap': 'viridis',
-            'scatter_color': 'blue',
-            'line_color': 'black',
+            'scatter_color': '#0000FF',
+            'line_color': '#000000',
             'grid_alpha': 0.3,
             'axis_linewidth': 1.5,
             'top_n': 20
@@ -1778,3 +1778,4 @@ Polymer electrolyte membrane electrolysis	Concept	1	239	8	0.1	0.0627	0.0102	0.17
 
 if __name__ == "__main__":
     main()
+
