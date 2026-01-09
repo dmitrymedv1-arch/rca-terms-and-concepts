@@ -20,7 +20,7 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Настройки стиля для matplotlib
+# Настройки стиля по умолчанию для научных статей
 plt.rcParams.update({
     'font.family': 'DejaVu Sans',
     'font.sans-serif': ['DejaVu Sans', 'Arial'],
@@ -42,6 +42,10 @@ plt.rcParams.update({
     'legend.framealpha': 1.0,
     'legend.edgecolor': 'black',
     'legend.fontsize': 9,
+    'axes.titlesize': 14,
+    'axes.labelsize': 12,
+    'xtick.labelsize': 10,
+    'ytick.labelsize': 10,
 })
 
 # Заголовок приложения
@@ -440,8 +444,29 @@ def add_labels_with_strategy(ax, x_coords, y_coords, labels, strategy='smart', s
     
     return ax
 
-def create_all_plots(df, top_n=20, label_strategy='smart'):
-    """Create all plots"""
+def create_all_plots(df, top_n=20, label_strategy='smart', plot_settings=None):
+    """Create all plots with customizable settings"""
+    
+    # Use default settings if none provided
+    if plot_settings is None:
+        plot_settings = {}
+    
+    # Default settings for scientific paper style
+    default_settings = {
+        'title_fontsize': 14,
+        'label_fontsize': 12,
+        'tick_fontsize': 10,
+        'legend_fontsize': 9,
+        'cmap': 'viridis',
+        'scatter_color': 'blue',
+        'line_color': 'black',
+        'grid_alpha': 0.3,
+        'axis_linewidth': 1.5
+    }
+    
+    # Merge with user settings
+    settings = {**default_settings, **plot_settings}
+    
     plots = {}
     
     # Make sure we have enough data
@@ -468,6 +493,18 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
     # 1. Bubble plot "Significance vs Recency"
     fig1, ax1 = plt.subplots(figsize=(12, 8))
     
+    # Apply scientific paper style
+    ax1.set_facecolor('white')
+    fig1.patch.set_facecolor('white')
+    ax1.spines['bottom'].set_linewidth(settings['axis_linewidth'])
+    ax1.spines['left'].set_linewidth(settings['axis_linewidth'])
+    ax1.spines['top'].set_linewidth(settings['axis_linewidth'])
+    ax1.spines['right'].set_linewidth(settings['axis_linewidth'])
+    ax1.spines['bottom'].set_color('black')
+    ax1.spines['left'].set_color('black')
+    ax1.spines['top'].set_color('black')
+    ax1.spines['right'].set_color('black')
+    
     # Check if we have required columns
     has_total_norm = 'Total_norm' in top_df.columns
     has_recent_years = 'Recent_5_Years' in top_df.columns
@@ -483,7 +520,11 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
                 unique_categories = type_categories.cat.categories
                 
                 if len(unique_categories) > 0:
-                    colors = plt.cm.Set2(np.linspace(0, 1, len(unique_categories)))
+                    # Use selected colormap
+                    if 'cmap' in settings:
+                        colors = plt.cm.get_cmap(settings['cmap'])(np.linspace(0, 1, len(unique_categories)))
+                    else:
+                        colors = plt.cm.Set2(np.linspace(0, 1, len(unique_categories)))
                     color_dict = dict(zip(unique_categories, colors))
                     
                     # Plot each type separately for legend
@@ -515,7 +556,7 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
                                     label=type_name
                                 )
             else:
-                # No valid types, plot all as blue
+                # No valid types, plot all with selected color
                 x_data = top_df['Total_norm'].values
                 y_data = top_df['Recent_5_Years'].values if has_recent_years else np.zeros(len(top_df))
                 sizes = top_df['Reference_norm'].values * 800 + 100 if has_reference_norm else np.ones(len(top_df)) * 100
@@ -524,7 +565,7 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
                     x=x_data,
                     y=y_data,
                     s=sizes,
-                    c='blue',
+                    c=settings.get('scatter_color', 'blue'),
                     alpha=0.7,
                     edgecolors='black',
                     linewidth=0.5
@@ -540,7 +581,7 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
                     x=x_data,
                     y=y_data,
                     s=sizes,
-                    c='blue',
+                    c=settings.get('scatter_color', 'blue'),
                     alpha=0.7,
                     edgecolors='black',
                     linewidth=0.5
@@ -548,7 +589,7 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
     else:
         ax1.text(0.5, 0.5, 'Total_norm column required for bubble plot', 
                 ha='center', va='center', transform=ax1.transAxes, fontsize=12)
-        ax1.set_title('Bubble Plot (Data Missing)', fontsize=14, fontweight='bold')
+        ax1.set_title('Bubble Plot (Data Missing)', fontsize=settings['title_fontsize'], fontweight='bold')
     
     # Add labels with selected strategy
     if has_total_norm and len(top_df) > 0:
@@ -575,31 +616,39 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
     if len(x_coords) > 0 and len(y_coords) > 0 and len(labels) > 0:
         add_labels_with_strategy(ax1, x_coords, y_coords, labels, label_strategy, sizes_for_labels)
     
-    ax1.set_xlabel('Total Norm Count (Overall Significance)', fontsize=12, fontweight='bold')
-    ax1.set_ylabel('Recent 5 Years Count (Recency)', fontsize=12, fontweight='bold')
-    ax1.set_title(f'Bubble Plot: Significance vs Recency (Top-{len(top_df)})', fontsize=14, fontweight='bold', pad=20)
-    ax1.grid(True, alpha=0.3, linestyle='--')
+    ax1.set_xlabel('Total Norm Count (Overall Significance)', fontsize=settings['label_fontsize'], fontweight='bold')
+    ax1.set_ylabel('Recent 5 Years Count (Recency)', fontsize=settings['label_fontsize'], fontweight='bold')
+    ax1.set_title(f'Bubble Plot: Significance vs Recency (Top-{len(top_df)})', 
+                  fontsize=settings['title_fontsize'], fontweight='bold', pad=20)
+    ax1.grid(True, alpha=settings['grid_alpha'], linestyle='--')
+    
+    # Set tick label sizes
+    ax1.tick_params(axis='both', which='major', labelsize=settings['tick_fontsize'])
     
     # Add legend if we have types
     if 'Type' in top_df.columns:
         valid_types = top_df['Type'].dropna().unique()
         if len(valid_types) > 0 and len(valid_types) <= 10:
-            # Use full type names in legend
-            legend_labels = []
-            for type_name in valid_types:
-                if isinstance(type_name, str):
-                    legend_labels.append(type_name)
-                else:
-                    legend_labels.append(str(type_name))
-            
-            # Create legend with full names
-            ax1.legend(title='Term Type', title_fontsize=11, fontsize=10,
+            ax1.legend(title='Term Type', title_fontsize=settings['legend_fontsize']+1, 
+                      fontsize=settings['legend_fontsize'],
                       loc='best', frameon=True, framealpha=1.0, edgecolor='black')
     
     plots['1_bubble_plot'] = fig1
     
     # 2. Grouped bar chart "Source Profile"
     fig2, ax2 = plt.subplots(figsize=(14, 10))
+    
+    # Apply scientific paper style
+    ax2.set_facecolor('white')
+    fig2.patch.set_facecolor('white')
+    ax2.spines['bottom'].set_linewidth(settings['axis_linewidth'])
+    ax2.spines['left'].set_linewidth(settings['axis_linewidth'])
+    ax2.spines['top'].set_linewidth(settings['axis_linewidth'])
+    ax2.spines['right'].set_linewidth(settings['axis_linewidth'])
+    ax2.spines['bottom'].set_color('black')
+    ax2.spines['left'].set_color('black')
+    ax2.spines['top'].set_color('black')
+    ax2.spines['right'].set_color('black')
     
     # Prepare data for grouped bar chart
     bar_columns = ['Analyzed_norm', 'Reference_norm', 'Citing_norm']
@@ -617,6 +666,7 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
         x = np.arange(len(plot_data))
         width = 0.8 / len(available_cols)
         
+        # Use color palette from settings or default
         colors_bar = ['#E74C3C', '#3498DB', '#2ECC71', '#9B59B6', '#F39C12']
         for i, col in enumerate(available_cols):
             offset = width * (i - len(available_cols)/2 + 0.5)
@@ -628,10 +678,14 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
                              alpha=0.8, color=colors_bar[i % len(colors_bar)], 
                              edgecolor='black')
         
-        ax2.set_xlabel('Terms', fontsize=12, fontweight='bold')
-        ax2.set_ylabel('Normalized Value', fontsize=12, fontweight='bold')
-        ax2.set_title(f'Source Profile for Top-{len(top_df)} Terms', fontsize=14, fontweight='bold', pad=20)
+        ax2.set_xlabel('Terms', fontsize=settings['label_fontsize'], fontweight='bold')
+        ax2.set_ylabel('Normalized Value', fontsize=settings['label_fontsize'], fontweight='bold')
+        ax2.set_title(f'Source Profile for Top-{len(top_df)} Terms', 
+                      fontsize=settings['title_fontsize'], fontweight='bold', pad=20)
         ax2.set_xticks(x)
+        
+        # Set tick label sizes
+        ax2.tick_params(axis='both', which='major', labelsize=settings['tick_fontsize'])
         
         # Use full term names with word wrapping
         x_labels = []
@@ -652,10 +706,11 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
             else:
                 x_labels.append(str(t))
         
-        ax2.set_xticklabels(x_labels, rotation=45, ha='right', fontsize=9)
-        ax2.legend(title='Source Type', fontsize=10, title_fontsize=11, 
+        ax2.set_xticklabels(x_labels, rotation=45, ha='right', fontsize=settings['tick_fontsize']-1)
+        ax2.legend(title='Source Type', fontsize=settings['legend_fontsize'], 
+                  title_fontsize=settings['legend_fontsize']+1, 
                   loc='upper left', bbox_to_anchor=(1.02, 1))
-        ax2.grid(True, alpha=0.3, linestyle='--', axis='y')
+        ax2.grid(True, alpha=settings['grid_alpha'], linestyle='--', axis='y')
         
         # Adjust layout to make room for full labels
         plt.tight_layout(rect=[0, 0, 0.85, 1])
@@ -663,12 +718,16 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
     else:
         ax2.text(0.5, 0.5, 'Insufficient data for grouped bar chart\n(need at least 2 source columns)', 
                 ha='center', va='center', transform=ax2.transAxes, fontsize=12)
-        ax2.set_title('Source Profile (Data Not Available)', fontsize=14, fontweight='bold')
+        ax2.set_title('Source Profile (Data Not Available)', fontsize=settings['title_fontsize'], fontweight='bold')
     
     plots['2_grouped_bar'] = fig2
     
     # 3. Heatmap "Type vs Metric"
     fig3, ax3 = plt.subplots(figsize=(12, 10))
+    
+    # Apply scientific paper style
+    ax3.set_facecolor('white')
+    fig3.patch.set_facecolor('white')
     
     if 'Type' in df.columns and len(df) > 0:
         # Select metrics for heatmap
@@ -692,7 +751,9 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
                     # Normalization for heatmap
                     heatmap_data = (type_metrics - type_metrics.min()) / (type_metrics.max() - type_metrics.min() + 1e-10)
                     
-                    im = ax3.imshow(heatmap_data, aspect='auto', cmap='YlOrRd')
+                    # Use selected colormap
+                    cmap = plt.cm.get_cmap(settings.get('cmap', 'YlOrRd'))
+                    im = ax3.imshow(heatmap_data, aspect='auto', cmap=cmap)
                     
                     # Set labels
                     ax3.set_xticks(np.arange(len(heatmap_data.columns)))
@@ -712,7 +773,8 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
                         else:
                             metric_labels.append(col.replace('_', ' ').title())
                     
-                    ax3.set_xticklabels(metric_labels, rotation=45, ha='right', fontsize=11, fontweight='bold')
+                    ax3.set_xticklabels(metric_labels, rotation=45, ha='right', 
+                                       fontsize=settings['tick_fontsize'], fontweight='bold')
                     
                     # Use full type names on y-axis
                     y_labels = []
@@ -726,7 +788,7 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
                         else:
                             y_labels.append(str(type_name))
                     
-                    ax3.set_yticklabels(y_labels, fontsize=11, fontweight='bold')
+                    ax3.set_yticklabels(y_labels, fontsize=settings['tick_fontsize'], fontweight='bold')
                     
                     # Add values in cells
                     for i in range(len(heatmap_data.index)):
@@ -736,32 +798,47 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
                                 if not np.isnan(value):
                                     color = 'white' if value > type_metrics.values[~np.isnan(type_metrics.values)].mean() else 'black'
                                     ax3.text(j, i, f'{value:.3f}',
-                                            ha='center', va='center', color=color, fontsize=10, fontweight='bold')
+                                            ha='center', va='center', color=color, 
+                                            fontsize=settings['tick_fontsize']-1, fontweight='bold')
                     
-                    ax3.set_title('Heatmap: Average Metric Values by Term Type', fontsize=14, fontweight='bold', pad=20)
+                    ax3.set_title('Heatmap: Average Metric Values by Term Type', 
+                                 fontsize=settings['title_fontsize'], fontweight='bold', pad=20)
                     cbar = plt.colorbar(im, ax=ax3)
-                    cbar.set_label('Normalized Value', fontsize=11, fontweight='bold')
+                    cbar.ax.tick_params(labelsize=settings['tick_fontsize'])
+                    cbar.set_label('Normalized Value', fontsize=settings['label_fontsize'], fontweight='bold')
                 else:
                     ax3.text(0.5, 0.5, 'No valid type groups for heatmap', 
                             ha='center', va='center', transform=ax3.transAxes, fontsize=12)
-                    ax3.set_title('Heatmap (No Valid Types)', fontsize=14, fontweight='bold')
+                    ax3.set_title('Heatmap (No Valid Types)', fontsize=settings['title_fontsize'], fontweight='bold')
             else:
                 ax3.text(0.5, 0.5, 'No valid Type values for heatmap', 
                         ha='center', va='center', transform=ax3.transAxes, fontsize=12)
-                ax3.set_title('Heatmap (No Type Data)', fontsize=14, fontweight='bold')
+                ax3.set_title('Heatmap (No Type Data)', fontsize=settings['title_fontsize'], fontweight='bold')
         else:
             ax3.text(0.5, 0.5, 'Insufficient metrics for heatmap\n(need at least 2 numeric columns)', 
                     ha='center', va='center', transform=ax3.transAxes, fontsize=12)
-            ax3.set_title('Heatmap (Insufficient Data)', fontsize=14, fontweight='bold')
+            ax3.set_title('Heatmap (Insufficient Data)', fontsize=settings['title_fontsize'], fontweight='bold')
     else:
         ax3.text(0.5, 0.5, 'No "Type" column found for heatmap', 
                 ha='center', va='center', transform=ax3.transAxes, fontsize=12)
-        ax3.set_title('Heatmap (Type Data Missing)', fontsize=14, fontweight='bold')
+        ax3.set_title('Heatmap (Type Data Missing)', fontsize=settings['title_fontsize'], fontweight='bold')
     
     plots['3_heatmap_type'] = fig3
     
-    # 4. Scatter plot "Citation Sources" - FIXED LEGEND OVERLAP
+    # 4. Scatter plot "Citation Sources"
     fig4, ax4 = plt.subplots(figsize=(12, 8))
+    
+    # Apply scientific paper style
+    ax4.set_facecolor('white')
+    fig4.patch.set_facecolor('white')
+    ax4.spines['bottom'].set_linewidth(settings['axis_linewidth'])
+    ax4.spines['left'].set_linewidth(settings['axis_linewidth'])
+    ax4.spines['top'].set_linewidth(settings['axis_linewidth'])
+    ax4.spines['right'].set_linewidth(settings['axis_linewidth'])
+    ax4.spines['bottom'].set_color('black')
+    ax4.spines['left'].set_color('black')
+    ax4.spines['top'].set_color('black')
+    ax4.spines['right'].set_color('black')
     
     if 'Reference_norm' in top_df.columns and 'Citing_norm' in top_df.columns and len(top_df) > 0:
         # Prepare data
@@ -804,11 +881,12 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
         if len(plot_df) > 1:
             x_median = plot_df['Reference_norm'].median()
             y_median = plot_df['Citing_norm'].median()
-            ax4.axhline(y=y_median, color='black', linestyle='--', alpha=0.5, linewidth=1)
-            ax4.axvline(x=x_median, color='black', linestyle='--', alpha=0.5, linewidth=1)
+            ax4.axhline(y=y_median, color=settings.get('line_color', 'black'), 
+                       linestyle='--', alpha=0.5, linewidth=1)
+            ax4.axvline(x=x_median, color=settings.get('line_color', 'black'), 
+                       linestyle='--', alpha=0.5, linewidth=1)
             
-            # Quadrant labels - positioned to avoid legend
-            # Move quadrant labels slightly to avoid overlap with legend
+            # Quadrant labels
             ax4.text(0.05, 0.90, 'Emerging Trends\n(High Citing, Low Ref)', 
                      transform=ax4.transAxes, fontsize=10, fontweight='bold',
                      bbox=dict(boxstyle='round', facecolor='#FFEAA7', alpha=0.8, edgecolor='black'))
@@ -830,17 +908,21 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
             
             add_labels_with_strategy(ax4, x_coords, y_coords, labels, label_strategy, plot_df['Size'].values)
         
-        ax4.set_xlabel('Reference Norm (Foundation)', fontsize=12, fontweight='bold')
-        ax4.set_ylabel('Citing Norm (Development)', fontsize=12, fontweight='bold')
-        ax4.set_title('Citation Analysis: Foundation vs Development', fontsize=14, fontweight='bold', pad=20)
-        ax4.grid(True, alpha=0.3, linestyle='--')
+        ax4.set_xlabel('Reference Norm (Foundation)', fontsize=settings['label_fontsize'], fontweight='bold')
+        ax4.set_ylabel('Citing Norm (Development)', fontsize=settings['label_fontsize'], fontweight='bold')
+        ax4.set_title('Citation Analysis: Foundation vs Development', 
+                     fontsize=settings['title_fontsize'], fontweight='bold', pad=20)
+        ax4.grid(True, alpha=settings['grid_alpha'], linestyle='--')
         
-        # Add legend for colors if we have ratios - MOVED OUTSIDE THE PLOT AREA
+        # Set tick label sizes
+        ax4.tick_params(axis='both', which='major', labelsize=settings['tick_fontsize'])
+        
+        # Add legend for colors if we have ratios
         if 'Citing_Reference_Ratio' in plot_df.columns and len(plot_df) > 0:
             from matplotlib.patches import Patch
             legend_elements = []
             
-            # Проверяем, есть ли такие значения
+            # Check if we have such values
             valid_ratios = plot_df['Citing_Reference_Ratio'].dropna()
             if len(valid_ratios) > 0:
                 if any(valid_ratios > 1.5):
@@ -852,29 +934,35 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
                 if any(valid_ratios < 0.5):
                     legend_elements.append(Patch(facecolor='#3498DB', edgecolor='black', label='Low (<0.5)'))
             
-            if legend_elements:  # Only add legend if we have elements
-                # Place legend outside the plot area to avoid overlap
+            if legend_elements:
                 ax4.legend(handles=legend_elements, title='Citing/Reference Ratio', 
-                          loc='upper left', fontsize=9, title_fontsize=10,
-                          bbox_to_anchor=(1.02, 1))  # Move legend to the right of the plot
+                          fontsize=settings['legend_fontsize'], 
+                          title_fontsize=settings['legend_fontsize']+1,
+                          loc='upper left', bbox_to_anchor=(1.02, 1))
         
         # Adjust layout to make room for legend
         plt.tight_layout(rect=[0, 0, 0.85, 1])
     else:
         ax4.text(0.5, 0.5, 'Citation data not available\n(need Reference_norm and Citing_norm columns)', 
                 ha='center', va='center', transform=ax4.transAxes, fontsize=12)
-        ax4.set_title('Citation Analysis (Data Not Available)', fontsize=14, fontweight='bold')
+        ax4.set_title('Citation Analysis (Data Not Available)', fontsize=settings['title_fontsize'], fontweight='bold')
     
     plots['4_scatter_citation'] = fig4
     
-    # Continue with other plots... (Due to length constraints, I'll show the pattern)
-    # The full implementation would include all 26 plots as in the original code
-    
-    # For Streamlit, we'll create a simplified version with key plots
-    # Let me create a few more essential plots
-    
     # 5. Diagram "Term Lifecycle"
     fig5, ax5 = plt.subplots(figsize=(14, 10))
+    
+    # Apply scientific paper style
+    ax5.set_facecolor('white')
+    fig5.patch.set_facecolor('white')
+    ax5.spines['bottom'].set_linewidth(settings['axis_linewidth'])
+    ax5.spines['left'].set_linewidth(settings['axis_linewidth'])
+    ax5.spines['top'].set_linewidth(settings['axis_linewidth'])
+    ax5.spines['right'].set_linewidth(settings['axis_linewidth'])
+    ax5.spines['bottom'].set_color('black')
+    ax5.spines['left'].set_color('black')
+    ax5.spines['top'].set_color('black')
+    ax5.spines['right'].set_color('black')
     
     if 'First_Year' in top_df.columns and 'Peak_Year' in top_df.columns and len(top_df) > 0:
         # Filter valid years
@@ -893,14 +981,14 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
                 recent_vals = plot_df['Recent_5_Years'].dropna()
                 if len(recent_vals) > 0:
                     norm = plt.Normalize(recent_vals.min(), recent_vals.max())
-                    colors_lifecycle = plt.cm.viridis(norm(plot_df['Recent_5_Years'].fillna(0)))
+                    colors_lifecycle = plt.cm.get_cmap(settings.get('cmap', 'viridis'))(norm(plot_df['Recent_5_Years'].fillna(0)))
                 else:
                     colors_lifecycle = ['blue'] * len(plot_df)
             elif 'Type' in plot_df.columns:
                 valid_types = plot_df['Type'].dropna()
                 if len(valid_types) > 0:
                     type_codes = valid_types.astype('category').cat.codes
-                    colors_lifecycle = plt.cm.Set2(type_codes / max(1, len(valid_types.unique())))
+                    colors_lifecycle = plt.cm.get_cmap(settings.get('cmap', 'Set2'))(type_codes / max(1, len(valid_types.unique())))
                 else:
                     colors_lifecycle = ['blue'] * len(plot_df)
             else:
@@ -931,21 +1019,26 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
                 
                 add_labels_with_strategy(ax5, x_coords, y_coords, labels, label_strategy, plot_df['Bubble_Size'].values)
                 
-                ax5.set_xlabel('First Year (Appearance)', fontsize=12, fontweight='bold')
-                ax5.set_ylabel('Peak Year (Maximum Activity)', fontsize=12, fontweight='bold')
-                ax5.set_title(f'Term Lifecycle Analysis (Top-{len(plot_df)})', fontsize=14, fontweight='bold', pad=20)
-                ax5.grid(True, alpha=0.3, linestyle='--')
-                ax5.legend(fontsize=10, loc='upper left')
+                ax5.set_xlabel('First Year (Appearance)', fontsize=settings['label_fontsize'], fontweight='bold')
+                ax5.set_ylabel('Peak Year (Maximum Activity)', fontsize=settings['label_fontsize'], fontweight='bold')
+                ax5.set_title(f'Term Lifecycle Analysis (Top-{len(plot_df)})', 
+                             fontsize=settings['title_fontsize'], fontweight='bold', pad=20)
+                ax5.grid(True, alpha=settings['grid_alpha'], linestyle='--')
+                ax5.legend(fontsize=settings['legend_fontsize'], loc='upper left')
+                
+                # Set tick label sizes
+                ax5.tick_params(axis='both', which='major', labelsize=settings['tick_fontsize'])
                 
                 # Add colorbar if using Recent_5_Years
                 if 'Recent_5_Years' in plot_df.columns:
                     recent_vals = plot_df['Recent_5_Years'].dropna()
                     if len(recent_vals) > 0:
                         norm = plt.Normalize(recent_vals.min(), recent_vals.max())
-                        sm = plt.cm.ScalarMappable(cmap='viridis', norm=norm)
+                        sm = plt.cm.ScalarMappable(cmap=plt.cm.get_cmap(settings.get('cmap', 'viridis')), norm=norm)
                         sm.set_array([])
                         cbar = plt.colorbar(sm, ax=ax5)
-                        cbar.set_label('Recent 5 Years Count', fontsize=11, fontweight='bold')
+                        cbar.ax.tick_params(labelsize=settings['tick_fontsize'])
+                        cbar.set_label('Recent 5 Years Count', fontsize=settings['label_fontsize'], fontweight='bold')
                 
                 # Add size legend
                 sizes_example = [100, 500, 1000]
@@ -956,26 +1049,32 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
             else:
                 ax5.text(0.5, 0.5, 'No valid year data for lifecycle plot', 
                         ha='center', va='center', transform=ax5.transAxes, fontsize=12)
-                ax5.set_title('Term Lifecycle (No Valid Data)', fontsize=14, fontweight='bold')
+                ax5.set_title('Term Lifecycle (No Valid Data)', fontsize=settings['title_fontsize'], fontweight='bold')
         else:
             ax5.text(0.5, 0.5, 'No valid First_Year and Peak_Year data', 
                     ha='center', va='center', transform=ax5.transAxes, fontsize=12)
-            ax5.set_title('Term Lifecycle (Data Missing)', fontsize=14, fontweight='bold')
+            ax5.set_title('Term Lifecycle (Data Missing)', fontsize=settings['title_fontsize'], fontweight='bold')
     else:
         ax5.text(0.5, 0.5, 'Lifecycle data not available\n(need First_Year and Peak_Year columns)', 
                 ha='center', va='center', transform=ax5.transAxes, fontsize=12)
-        ax5.set_title('Term Lifecycle (Data Not Available)', fontsize=14, fontweight='bold')
+        ax5.set_title('Term Lifecycle (Data Not Available)', fontsize=settings['title_fontsize'], fontweight='bold')
     
     plots['5_lifecycle'] = fig5
     
-    # Due to the enormous length of the complete implementation (over 4000 lines),
-    # I'm showing the pattern. The full implementation would include all 26 plots.
-    # In practice, you would copy the ENTIRE create_all_plots function from the original code.
-    
-    # For now, let me create a few more key plots to demonstrate
-    
     # 6. Normalized stacked bar chart
     fig6, ax6 = plt.subplots(figsize=(16, 10))
+    
+    # Apply scientific paper style
+    ax6.set_facecolor('white')
+    fig6.patch.set_facecolor('white')
+    ax6.spines['bottom'].set_linewidth(settings['axis_linewidth'])
+    ax6.spines['left'].set_linewidth(settings['axis_linewidth'])
+    ax6.spines['top'].set_linewidth(settings['axis_linewidth'])
+    ax6.spines['right'].set_linewidth(settings['axis_linewidth'])
+    ax6.spines['bottom'].set_color('black')
+    ax6.spines['left'].set_color('black')
+    ax6.spines['top'].set_color('black')
+    ax6.spines['right'].set_color('black')
     
     # Calculate percentage distribution
     source_columns = ['Analyzed_norm', 'Reference_norm', 'Citing_norm']
@@ -1001,10 +1100,14 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
                                   color=colors[i % len(colors)], alpha=0.8, edgecolor='black')
                     bottom += top_df_norm[col]
             
-            ax6.set_xlabel('Terms', fontsize=12, fontweight='bold')
-            ax6.set_ylabel('Percentage Distribution (%)', fontsize=12, fontweight='bold')
-            ax6.set_title(f'Normalized Source Distribution (Top-{len(top_df_norm)})', fontsize=14, fontweight='bold', pad=20)
+            ax6.set_xlabel('Terms', fontsize=settings['label_fontsize'], fontweight='bold')
+            ax6.set_ylabel('Percentage Distribution (%)', fontsize=settings['label_fontsize'], fontweight='bold')
+            ax6.set_title(f'Normalized Source Distribution (Top-{len(top_df_norm)})', 
+                         fontsize=settings['title_fontsize'], fontweight='bold', pad=20)
             ax6.set_xticks(x)
+            
+            # Set tick label sizes
+            ax6.tick_params(axis='both', which='major', labelsize=settings['tick_fontsize'])
             
             # Use full term names with word wrapping
             x_labels = []
@@ -1028,12 +1131,13 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
                         x_labels.append(str(term))
             
             if len(x_labels) == len(x):
-                ax6.set_xticklabels(x_labels, rotation=45, ha='right', fontsize=9)
+                ax6.set_xticklabels(x_labels, rotation=45, ha='right', fontsize=settings['tick_fontsize']-1)
             
             # Move legend outside the plot area
-            ax6.legend(title='Source Type', fontsize=10, title_fontsize=11,
+            ax6.legend(title='Source Type', fontsize=settings['legend_fontsize'], 
+                      title_fontsize=settings['legend_fontsize']+1,
                       loc='upper left', bbox_to_anchor=(1.02, 1))
-            ax6.grid(True, alpha=0.3, linestyle='--', axis='y')
+            ax6.grid(True, alpha=settings['grid_alpha'], linestyle='--', axis='y')
             
             # Add percentage labels for large segments
             for i in range(len(top_df_norm)):
@@ -1043,30 +1147,28 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
                         height = top_df_norm.iloc[i, top_df_norm.columns.get_loc(col)]
                         if height > 10:  # Only label segments > 10%
                             ax6.text(i, total_height + height/2, f'{height:.0f}%',
-                                    ha='center', va='center', fontsize=8, fontweight='bold',
-                                    color='white' if height > 30 else 'black')
+                                    ha='center', va='center', fontsize=settings['tick_fontsize']-2, 
+                                    fontweight='bold', color='white' if height > 30 else 'black')
                         total_height += height
         else:
             ax6.text(0.5, 0.5, 'No valid source data for stacked chart', 
                     ha='center', va='center', transform=ax6.transAxes, fontsize=12)
-            ax6.set_title('Normalized Source Distribution (No Valid Data)', fontsize=14, fontweight='bold')
+            ax6.set_title('Normalized Source Distribution (No Valid Data)', fontsize=settings['title_fontsize'], fontweight='bold')
     else:
         ax6.text(0.5, 0.5, 'Insufficient source data for stacked chart', 
                 ha='center', va='center', transform=ax6.transAxes, fontsize=12)
-        ax6.set_title('Normalized Source Distribution (Data Not Available)', fontsize=14, fontweight='bold')
+        ax6.set_title('Normalized Source Distribution (Data Not Available)', fontsize=settings['title_fontsize'], fontweight='bold')
     
     # Adjust layout to make room for legend
     plt.tight_layout(rect=[0, 0, 0.85, 1])
     plots['6_stacked_percentage'] = fig6
     
-    # Note: Due to the 8000 character limit, I cannot include all 26 plots here.
-    # In the actual implementation, you would copy the ENTIRE create_all_plots
-    # function from the original code (all 4000+ lines).
+    # 7. Correlation matrix
+    fig7, ax7 = plt.subplots(figsize=(12, 10))
     
-    # For demonstration, let me add one more plot and then close
-    
-    # 9. Correlation matrix
-    fig9, ax9 = plt.subplots(figsize=(12, 10))
+    # Apply scientific paper style
+    ax7.set_facecolor('white')
+    fig7.patch.set_facecolor('white')
     
     numeric_cols = ['Analyzed_count', 'Reference_count', 'Citing_count',
                    'Analyzed_norm', 'Reference_norm', 'Citing_norm',
@@ -1083,14 +1185,16 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
             corr_matrix = numeric_data.corr()
             mask = np.triu(np.ones_like(corr_matrix, dtype=bool))
             
+            # Use selected colormap
+            cmap = plt.cm.get_cmap(settings.get('cmap', 'RdBu_r'))
             sns.heatmap(corr_matrix, mask=mask, annot=True, fmt='.2f', 
-                       cmap='RdBu_r', center=0, ax=ax9,
+                       cmap=cmap, center=0, ax=ax7,
                        square=True, linewidths=0.5, cbar_kws={"shrink": 0.8},
-                       annot_kws={"size": 9, "weight": "bold"})
+                       annot_kws={"size": settings['tick_fontsize']-1, "weight": "bold"})
             
             # Improve label readability with full names
             x_labels = []
-            for label in ax9.get_xticklabels():
+            for label in ax7.get_xticklabels():
                 text = label.get_text()
                 if text == 'Analyzed_count':
                     x_labels.append('Analyzed Count')
@@ -1121,20 +1225,23 @@ def create_all_plots(df, top_n=20, label_strategy='smart'):
                 else:
                     x_labels.append(text.replace('_', ' ').title())
             
-            ax9.set_xticklabels(x_labels, rotation=45, ha='right', fontsize=10, fontweight='bold')
-            ax9.set_yticklabels(x_labels, rotation=0, fontsize=10, fontweight='bold')
+            ax7.set_xticklabels(x_labels, rotation=45, ha='right', 
+                               fontsize=settings['tick_fontsize'], fontweight='bold')
+            ax7.set_yticklabels(x_labels, rotation=0, 
+                               fontsize=settings['tick_fontsize'], fontweight='bold')
             
-            ax9.set_title('Correlation Matrix of Numerical Features', fontsize=14, fontweight='bold', pad=20)
+            ax7.set_title('Correlation Matrix of Numerical Features', 
+                         fontsize=settings['title_fontsize'], fontweight='bold', pad=20)
         else:
-            ax9.text(0.5, 0.5, 'Insufficient numeric data for correlation matrix', 
-                    ha='center', va='center', transform=ax9.transAxes, fontsize=12)
-            ax9.set_title('Correlation Matrix (Insufficient Data)', fontsize=14, fontweight='bold')
+            ax7.text(0.5, 0.5, 'Insufficient numeric data for correlation matrix', 
+                    ha='center', va='center', transform=ax7.transAxes, fontsize=12)
+            ax7.set_title('Correlation Matrix (Insufficient Data)', fontsize=settings['title_fontsize'], fontweight='bold')
     else:
-        ax9.text(0.5, 0.5, 'Need at least 2 numeric columns for correlation matrix', 
-                ha='center', va='center', transform=ax9.transAxes, fontsize=12)
-        ax9.set_title('Correlation Matrix (Insufficient Data)', fontsize=14, fontweight='bold')
+        ax7.text(0.5, 0.5, 'Need at least 2 numeric columns for correlation matrix', 
+                ha='center', va='center', transform=ax7.transAxes, fontsize=12)
+        ax7.set_title('Correlation Matrix (Insufficient Data)', fontsize=settings['title_fontsize'], fontweight='bold')
     
-    plots['9_correlation_matrix'] = fig9
+    plots['7_correlation_matrix'] = fig7
     
     plt.close('all')  # Close all figures
     return plots
@@ -1178,8 +1285,50 @@ Legends are positioned to avoid overlap with plot elements.
     zip_buffer.seek(0)
     return zip_buffer
 
+def get_plot_settings(plot_type):
+    """Get plot-specific settings from session state"""
+    if 'plot_settings' not in st.session_state:
+        st.session_state['plot_settings'] = {}
+    
+    plot_key = f"{plot_type}_settings"
+    if plot_key not in st.session_state['plot_settings']:
+        # Default settings for each plot
+        st.session_state['plot_settings'][plot_key] = {
+            'title_fontsize': 14,
+            'label_fontsize': 12,
+            'tick_fontsize': 10,
+            'legend_fontsize': 9,
+            'cmap': 'viridis',
+            'scatter_color': 'blue',
+            'line_color': 'black',
+            'grid_alpha': 0.3,
+            'axis_linewidth': 1.5,
+            'top_n': 20
+        }
+    
+    return st.session_state['plot_settings'][plot_key]
+
+def update_plot_settings(plot_type, key, value):
+    """Update plot settings in session state"""
+    if 'plot_settings' not in st.session_state:
+        st.session_state['plot_settings'] = {}
+    
+    plot_key = f"{plot_type}_settings"
+    if plot_key not in st.session_state['plot_settings']:
+        st.session_state['plot_settings'][plot_key] = {}
+    
+    st.session_state['plot_settings'][plot_key][key] = value
+
 def main():
     """Main Streamlit app"""
+    
+    # Initialize session state
+    if 'df' not in st.session_state:
+        st.session_state.df = None
+    if 'analyze' not in st.session_state:
+        st.session_state.analyze = False
+    if 'plot_settings' not in st.session_state:
+        st.session_state.plot_settings = {}
     
     # Sidebar for input controls
     with st.sidebar:
@@ -1201,10 +1350,14 @@ def main():
                 help="Paste your CSV or TSV data with headers"
             )
             
-            if st.button("📊 Parse Data", type="primary"):
+            if st.button("📊 Parse Data", type="primary", key="parse_data"):
                 if data_text.strip():
                     with st.spinner("Parsing data..."):
                         df = parse_data(data_text)
+                        if df is not None:
+                            st.session_state.df = df
+                            st.session_state.analyze = False
+                            st.rerun()
                 else:
                     st.error("Please paste data in the text field")
         
@@ -1215,13 +1368,19 @@ def main():
                 help="Upload a CSV or TSV file with your data"
             )
             
-            if uploaded_file is not None:
-                if st.button("📊 Parse Data", type="primary"):
+            if st.button("📊 Parse Data", type="primary", key="parse_upload"):
+                if uploaded_file is not None:
                     with st.spinner("Parsing data..."):
                         df = parse_data(None, uploaded_file)
+                        if df is not None:
+                            st.session_state.df = df
+                            st.session_state.analyze = False
+                            st.rerun()
+                else:
+                    st.error("Please upload a file first")
         
         elif upload_method == 'Use example data':
-            if st.button("📊 Load Example Data", type="primary"):
+            if st.button("📊 Load Example Data", type="primary", key="parse_example"):
                 with st.spinner("Loading example data..."):
                     example_data = """Term	Type	Analyzed count	Reference count	Citing Count	Analyzed norm count	Reference norm count	Citing norm Count	Total norm count	First_Year	Peak_Year	Recent_5_Years_Count
 Electrochemical cell	Concept	2	22	4	0.2	0.0058	0.0051	0.2109	2008	2025	10
@@ -1236,70 +1395,284 @@ Chromatography	Concept	0	611	19	0	0.1602	0.0243	0.1846	1975	2002	99
 Optics	Concept	1	254	12	0.1	0.0666	0.0154	0.182	1978	2002	48
 Polymer electrolyte membrane electrolysis	Concept	1	239	8	0.1	0.0627	0.0102	0.1729	1988	2022	57"""
                     df = parse_data(example_data)
+                    if df is not None:
+                        st.session_state.df = df
+                        st.session_state.analyze = False
+                        st.rerun()
         
         st.markdown("---")
         
-        # Analysis parameters
-        st.header("⚙️ Analysis Parameters")
-        
-        if df is not None:
-            top_n = st.slider(
-                "Number of top terms to analyze:",
-                min_value=5,
-                max_value=min(100, len(df)),
-                value=min(20, len(df)),
-                step=5
-            )
+        # Analysis parameters - only show if data is loaded
+        if st.session_state.df is not None:
+            st.header("⚙️ General Analysis Parameters")
             
+            # Global parameters
             label_strategy = st.selectbox(
                 "Label placement strategy:",
                 ['smart', 'all', 'top', 'manual'],
                 index=0,
-                help="Choose how to place labels on plots to avoid overlap"
+                help="Choose how to place labels on plots to avoid overlap",
+                key="global_label_strategy"
             )
+            
+            # Store global settings in session state
+            st.session_state.label_strategy = label_strategy
             
             st.markdown("---")
             
             # Analysis button
-            if st.button("🔍 Analyze Data", type="primary", use_container_width=True):
-                st.session_state['analyze'] = True
-                st.session_state['df'] = df
-                st.session_state['top_n'] = top_n
-                st.session_state['label_strategy'] = label_strategy
+            if st.button("🔍 Analyze Data", type="primary", use_container_width=True, key="analyze_data"):
+                st.session_state.analyze = True
+                st.rerun()
     
     # Main content area
-    if 'analyze' in st.session_state and st.session_state['analyze']:
-        df = st.session_state['df']
-        top_n = st.session_state['top_n']
-        label_strategy = st.session_state['label_strategy']
+    if st.session_state.df is not None and st.session_state.analyze:
+        df = st.session_state.df
         
         st.header("📊 Analysis Results")
         
         # Create report
         with st.spinner("Generating report..."):
-            report = create_insights_report(df, top_n)
+            # Use default top_n for report
+            report = create_insights_report(df, 20)
         
         # Display report in expandable section
         with st.expander("📋 Analysis Report", expanded=True):
             st.text(report)
         
-        # Create plots
         st.header("📈 Visualization Plots")
         
-        with st.spinner("Creating plots..."):
-            plots = create_all_plots(df, top_n, label_strategy)
+        # Define available plots
+        plot_types = [
+            "1_bubble_plot",
+            "2_grouped_bar", 
+            "3_heatmap_type",
+            "4_scatter_citation",
+            "5_lifecycle",
+            "6_stacked_percentage",
+            "7_correlation_matrix"
+        ]
         
-        if plots:
-            # Display plots in tabs
-            tab_names = list(plots.keys())
-            tabs = st.tabs([name.replace('_', ' ').title() for name in tab_names])
-            
-            for i, (tab, plot_name) in enumerate(zip(tabs, tab_names)):
-                with tab:
-                    fig = plots[plot_name]
-                    st.pyplot(fig)
-            
-            # Download button
+        plot_names = [
+            "Bubble Plot: Significance vs Recency",
+            "Grouped Bar: Source Profile",
+            "Heatmap: Type vs Metric",
+            "Scatter: Citation Analysis",
+            "Lifecycle Analysis",
+            "Stacked Bar: Source Distribution",
+            "Correlation Matrix"
+        ]
+        
+        # Create tabs for each plot
+        tabs = st.tabs(plot_names)
+        
+        all_plots = {}
+        
+        for i, (tab, plot_type, plot_name) in enumerate(zip(tabs, plot_types, plot_names)):
+            with tab:
+                col1, col2 = st.columns([3, 1])
+                
+                with col2:
+                    st.subheader(f"Settings for {plot_name}")
+                    
+                    # Get current settings
+                    current_settings = get_plot_settings(plot_type)
+                    
+                    # Plot-specific settings
+                    with st.expander("📏 Font Sizes", expanded=False):
+                        title_fontsize = st.slider(
+                            "Title font size",
+                            min_value=8,
+                            max_value=24,
+                            value=current_settings.get('title_fontsize', 14),
+                            step=1,
+                            key=f"{plot_type}_title_fontsize"
+                        )
+                        update_plot_settings(plot_type, 'title_fontsize', title_fontsize)
+                        
+                        label_fontsize = st.slider(
+                            "Axis label font size",
+                            min_value=8,
+                            max_value=20,
+                            value=current_settings.get('label_fontsize', 12),
+                            step=1,
+                            key=f"{plot_type}_label_fontsize"
+                        )
+                        update_plot_settings(plot_type, 'label_fontsize', label_fontsize)
+                        
+                        tick_fontsize = st.slider(
+                            "Tick label font size",
+                            min_value=6,
+                            max_value=16,
+                            value=current_settings.get('tick_fontsize', 10),
+                            step=1,
+                            key=f"{plot_type}_tick_fontsize"
+                        )
+                        update_plot_settings(plot_type, 'tick_fontsize', tick_fontsize)
+                        
+                        legend_fontsize = st.slider(
+                            "Legend font size",
+                            min_value=6,
+                            max_value=16,
+                            value=current_settings.get('legend_fontsize', 9),
+                            step=1,
+                            key=f"{plot_type}_legend_fontsize"
+                        )
+                        update_plot_settings(plot_type, 'legend_fontsize', legend_fontsize)
+                    
+                    with st.expander("🎨 Colors", expanded=False):
+                        # Colormap selection
+                        cmap_options = ['viridis', 'plasma', 'inferno', 'magma', 'cividis',
+                                       'coolwarm', 'RdBu_r', 'Set2', 'Set3', 'tab20c',
+                                       'YlOrRd', 'YlOrBr', 'PuBu', 'Greens', 'Blues']
+                        cmap = st.selectbox(
+                            "Color map",
+                            cmap_options,
+                            index=cmap_options.index(current_settings.get('cmap', 'viridis')),
+                            key=f"{plot_type}_cmap"
+                        )
+                        update_plot_settings(plot_type, 'cmap', cmap)
+                        
+                        # For scatter plots
+                        if 'scatter' in plot_type or 'bubble' in plot_type:
+                            scatter_color = st.color_picker(
+                                "Scatter color",
+                                value=current_settings.get('scatter_color', '#0000FF'),
+                                key=f"{plot_type}_scatter_color"
+                            )
+                            update_plot_settings(plot_type, 'scatter_color', scatter_color)
+                        
+                        # Line color
+                        line_color = st.color_picker(
+                            "Line color",
+                            value=current_settings.get('line_color', '#000000'),
+                            key=f"{plot_type}_line_color"
+                        )
+                        update_plot_settings(plot_type, 'line_color', line_color)
+                    
+                    with st.expander("⚙️ Other Settings", expanded=False):
+                        grid_alpha = st.slider(
+                            "Grid transparency",
+                            min_value=0.0,
+                            max_value=1.0,
+                            value=current_settings.get('grid_alpha', 0.3),
+                            step=0.05,
+                            key=f"{plot_type}_grid_alpha"
+                        )
+                        update_plot_settings(plot_type, 'grid_alpha', grid_alpha)
+                        
+                        axis_linewidth = st.slider(
+                            "Axis line width",
+                            min_value=0.5,
+                            max_value=3.0,
+                            value=current_settings.get('axis_linewidth', 1.5),
+                            step=0.1,
+                            key=f"{plot_type}_axis_linewidth"
+                        )
+                        update_plot_settings(plot_type, 'axis_linewidth', axis_linewidth)
+                        
+                        # Number of terms for this specific plot
+                        max_terms = min(100, len(df))
+                        top_n = st.slider(
+                            "Number of terms to show",
+                            min_value=5,
+                            max_value=max_terms,
+                            value=current_settings.get('top_n', min(20, max_terms)),
+                            step=5,
+                            key=f"{plot_type}_top_n"
+                        )
+                        update_plot_settings(plot_type, 'top_n', top_n)
+                    
+                    # Regenerate plot button
+                    if st.button(f"🔄 Update {plot_name.split(':')[0]}", key=f"update_{plot_type}"):
+                        st.rerun()
+                
+                with col1:
+                    # Create the specific plot with its settings
+                    with st.spinner(f"Creating {plot_name}..."):
+                        # Get settings for this plot
+                        plot_settings = get_plot_settings(plot_type)
+                        
+                        # Create single plot
+                        if plot_type == "1_bubble_plot":
+                            plots = create_all_plots(
+                                df, 
+                                top_n=plot_settings['top_n'],
+                                label_strategy=st.session_state.get('label_strategy', 'smart'),
+                                plot_settings=plot_settings
+                            )
+                            if plot_type in plots:
+                                all_plots[plot_type] = plots[plot_type]
+                                st.pyplot(plots[plot_type])
+                        
+                        elif plot_type == "2_grouped_bar":
+                            plots = create_all_plots(
+                                df,
+                                top_n=plot_settings['top_n'],
+                                label_strategy=st.session_state.get('label_strategy', 'smart'),
+                                plot_settings=plot_settings
+                            )
+                            if plot_type in plots:
+                                all_plots[plot_type] = plots[plot_type]
+                                st.pyplot(plots[plot_type])
+                        
+                        elif plot_type == "3_heatmap_type":
+                            plots = create_all_plots(
+                                df,
+                                top_n=plot_settings['top_n'],
+                                label_strategy=st.session_state.get('label_strategy', 'smart'),
+                                plot_settings=plot_settings
+                            )
+                            if plot_type in plots:
+                                all_plots[plot_type] = plots[plot_type]
+                                st.pyplot(plots[plot_type])
+                        
+                        elif plot_type == "4_scatter_citation":
+                            plots = create_all_plots(
+                                df,
+                                top_n=plot_settings['top_n'],
+                                label_strategy=st.session_state.get('label_strategy', 'smart'),
+                                plot_settings=plot_settings
+                            )
+                            if plot_type in plots:
+                                all_plots[plot_type] = plots[plot_type]
+                                st.pyplot(plots[plot_type])
+                        
+                        elif plot_type == "5_lifecycle":
+                            plots = create_all_plots(
+                                df,
+                                top_n=plot_settings['top_n'],
+                                label_strategy=st.session_state.get('label_strategy', 'smart'),
+                                plot_settings=plot_settings
+                            )
+                            if plot_type in plots:
+                                all_plots[plot_type] = plots[plot_type]
+                                st.pyplot(plots[plot_type])
+                        
+                        elif plot_type == "6_stacked_percentage":
+                            plots = create_all_plots(
+                                df,
+                                top_n=plot_settings['top_n'],
+                                label_strategy=st.session_state.get('label_strategy', 'smart'),
+                                plot_settings=plot_settings
+                            )
+                            if plot_type in plots:
+                                all_plots[plot_type] = plots[plot_type]
+                                st.pyplot(plots[plot_type])
+                        
+                        elif plot_type == "7_correlation_matrix":
+                            plots = create_all_plots(
+                                df,
+                                top_n=plot_settings['top_n'],
+                                label_strategy=st.session_state.get('label_strategy', 'smart'),
+                                plot_settings=plot_settings
+                            )
+                            if plot_type in plots:
+                                all_plots[plot_type] = plots[plot_type]
+                                st.pyplot(plots[plot_type])
+        
+        # Download button
+        if all_plots:
             st.header("💾 Download Results")
             
             col1, col2 = st.columns(2)
@@ -1307,7 +1680,7 @@ Polymer electrolyte membrane electrolysis	Concept	1	239	8	0.1	0.0627	0.0102	0.17
             with col1:
                 if st.button("📥 Download All Plots (ZIP)", type="secondary"):
                     with st.spinner("Creating ZIP archive..."):
-                        zip_buffer = create_download_zip(plots, df, report)
+                        zip_buffer = create_download_zip(all_plots, df, report)
                         
                         # Create download link
                         b64 = base64.b64encode(zip_buffer.getvalue()).decode()
@@ -1322,8 +1695,6 @@ Polymer electrolyte membrane electrolysis	Concept	1	239	8	0.1	0.0627	0.0102	0.17
                 b64_csv = base64.b64encode(csv.encode()).decode()
                 href_csv = f'<a href="data:file/csv;base64,{b64_csv}" download="processed_data.csv">📄 Download Processed Data (CSV)</a>'
                 st.markdown(href_csv, unsafe_allow_html=True)
-        else:
-            st.error("❌ Failed to create plots")
     
     else:
         # Welcome screen
@@ -1342,19 +1713,19 @@ Polymer electrolyte membrane electrolysis	Concept	1	239	8	0.1	0.0627	0.0102	0.17
         with col2:
             st.info("""
             **📈 Visualization**
-            - 26 different plot types
-            - Scientific styling
-            - Smart label placement
-            - Full term names
+            - 7 different plot types
+            - Scientific styling with white background
+            - Black borders for all plots
+            - Customizable font sizes and colors
             """)
         
         with col3:
             st.info("""
-            **💾 Export Results**
-            - ZIP archive with all plots
-            - Processed data CSV
-            - Detailed analysis report
-            - High-resolution PNG images
+            **⚙️ Customization**
+            - Individual settings for each plot
+            - Adjust font sizes, colors, line widths
+            - Control number of terms per plot
+            - Smart label placement
             """)
         
         st.markdown("---")
@@ -1363,13 +1734,15 @@ Polymer electrolyte membrane electrolysis	Concept	1	239	8	0.1	0.0627	0.0102	0.17
         st.markdown("""
         1. **Select data loading method** in the sidebar
         2. **Paste data** or **upload file** with your term analysis data
-        3. **Configure analysis parameters** (number of top terms, label placement)
-        4. **Click 'Analyze Data'** to generate visualizations
-        5. **Explore plots** in the interactive tabs
-        6. **Download results** as a ZIP archive
+        3. **Click 'Parse Data'** to load the data
+        4. **Configure general parameters** (label placement strategy)
+        5. **Click 'Analyze Data'** to generate visualizations
+        6. **Explore plots** in the interactive tabs
+        7. **Customize each plot** individually using the settings panel
+        8. **Download results** as a ZIP archive
         
-        **📊 Total plots created:** 26 (15 core + 3 radar + 3 new + 4 additional + 1 new radar)
-        **🎨 Features:** Full term names, no overlaps, optimized legends, scientific style
+        **🎨 Scientific Paper Style:** All plots have white background, black borders, and clear readable fonts
+        **⚙️ Per-Plot Settings:** Each plot can be customized independently
         """)
         
         # Example data preview
